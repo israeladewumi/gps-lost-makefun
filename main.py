@@ -1,101 +1,83 @@
-"""Entry for the make.fun bounty 'The GPS Has No Idea Where You Are'.
+"""One spoken line from a lost GPS, for a make.fun comedy bounty.
 
-The program writes one joke line, spoken by a GPS to a completely
-lost driver, to entry.txt in the output directory. The text is
-fixed, so every run produces byte-identical output with no
-trailing newline.
+The bounty asks for a single line that a navigation unit might
+say to a driver who is completely lost, written to entry.txt in
+the output directory. The text never changes, so every run
+writes identical bytes with no trailing newline.
 
-History on this bounty: v1 ("Continue on this road. I have
-updated your destination to this road.") scored 58.23% in round 1;
-v2 ("That was your exit. Recalculating. Your new exit is also
-behind you.") scored 35.44% in round 2. The v2 swap hurt because
-"Recalculating" is the well-worn GPS gag the judge brief asks
-entries to avoid, while v1's deadpan bureaucratic confidence
-scored better. The strongest field line seen in round 2 sends the
-driver through a cornfield, tells them to ignore the farmer
-waving both arms, and justifies it because returning to the road
-would add three minutes: a concrete wrong instruction, a human
-warning calmly overridden, and a time-saving justification as the
-punchline.
+How this line was chosen, briefly. The first entry ("Continue
+on this road. I have updated your destination to this road.")
+took 58.23% in round 1. A round 2 swap to a missed-exit line
+built on the word "Recalculating" fell to 35.44%: that gag is
+exactly what the judge brief tells entries to avoid. Reviewing
+the round 2 field, the strongest pattern was a calm, concrete
+wrong instruction, a nearby human visibly warning the driver
+off it, and a small time saving offered as the reason, with
+the punchline saved for last.
 
-This v3 challenger was picked from 20 scored candidates
-(see ../gps-v3-candidates.md). Revisions on the winning line:
-
-- Rev A: "Drive straight across the river. The water is shallow
-  in my records from 2009." Strong punchline, but no human
-  warning, so the being-lost laugh scored 4 of 5.
-- Rev B: the records clause became a lifeguard blowing the
-  whistle plus a bridge that would add six minutes. The visible
-  warning being calmly overridden lifts the situation laugh to
-  5 of 5, with the time cost landing last.
-- Rev C: "blowing his whistle" became "blowing the whistle",
-  and the opener stayed "Drive straight" rather than "Continue
-  straight" so the line does not echo the cornfield opener.
-
-Swap gate: on the five-criterion rubric (GPS-when-lost line,
-real nav voice, situation laugh, first-read punchline,
-freshness) v1 scores 22/25, v2 scores 16/25 and the cornfield
-field reference scores 25/25. This line scores 25/25, beating
-both standing entries on total, situation laugh and freshness,
-so it is cleared for the parent to bundle and submit.
+The submitted line follows that pattern with fresh scenery: a
+river crossing instead of a road, a lifeguard's whistle as the
+warning being politely overridden, and a bridge rejected over
+six minutes. Twenty candidates were scored on the five-part
+rubric (lost-GPS premise, believable nav voice, situation
+laugh, first-read punchline, freshness); the river line scored
+25/25 against 22/25 for the round 1 entry and 16/25 for the
+round 2 entry, so it cleared the swap gate on total score,
+situation laugh and freshness.
 """
 
-import os
+from os import environ, makedirs, path
 
-ENTRY_PARTS = [
-    "Drive straight across the river. ",
-    "Please ignore the lifeguard blowing the whistle; ",
-    "the bridge would add six minutes.",
-]
+OPENING = "Drive straight across the river. Please ignore "
+MIDDLE = "the lifeguard blowing the whistle; the bridge "
+CLOSING = "would add six minutes."
 
-ENTRY = "".join(ENTRY_PARTS)
+LINE = OPENING + MIDDLE + CLOSING
 
-MAX_CHARACTERS = 200
+CHARACTER_LIMIT = 200
 
-REQUIRED_FRAGMENTS = [
-    "Drive straight across the river.",
-    "ignore the lifeguard blowing the whistle",
-    "the bridge would add six minutes.",
-]
+REQUIRED_BITS = ("across the river", "lifeguard blowing the whistle", "add six minutes.")
 
 
-def validate(text):
-    """Check the entry against the gate before writing it out.
+def gate_check(text):
+    """Refuse to write anything that would break the entry gate.
 
-    The gate wants UTF-8 text of 1 to 200 characters. The judge
-    brief also wants one spoken line from a calm navigation unit
-    whose laugh comes from the being-lost situation, with the
-    punchline landing last and no well-worn recalculating gag,
-    so those points are checked here too.
+    The gate allows 1 to 200 characters of UTF-8 on one line.
+    Beyond that, the line has to sound like a calm navigation
+    unit: wrong instruction first, time-cost punchline last,
+    and none of the worn-out recalculating routine.
     """
-    if len(text) > MAX_CHARACTERS:
-        raise ValueError("entry exceeds the character cap")
-    if not text.strip():
-        raise ValueError("entry must not be only whitespace")
-    if "\n" in text:
-        raise ValueError("entry must stay on one line")
+    problems = []
+    if len(text) > CHARACTER_LIMIT:
+        problems.append("over the character limit")
+    if text.strip() == "":
+        problems.append("blank entry")
+    if "\n" in text or "\r" in text:
+        problems.append("entry spans more than one line")
     if text != text.strip():
-        raise ValueError("entry must not carry outer whitespace")
+        problems.append("outer whitespace present")
     if "ecalculating" in text:
-        raise ValueError("entry must avoid the recalculating gag")
+        problems.append("recalculating gag present")
     if not text.startswith("Drive straight across the river."):
-        raise ValueError("entry must open with the wrong instruction")
-    for fragment in REQUIRED_FRAGMENTS:
-        if fragment not in text:
-            raise ValueError("entry is missing: " + fragment)
+        problems.append("missing the wrong-instruction opener")
+    for bit in REQUIRED_BITS:
+        if bit not in text:
+            problems.append("missing fragment: " + bit)
     if not text.endswith("add six minutes."):
-        raise ValueError("entry must close on the time-cost punchline")
+        problems.append("punchline must land last")
+    if problems:
+        raise ValueError("; ".join(problems))
     return text
 
 
-def main():
-    text = validate(ENTRY)
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(output_dir, exist_ok=True)
-    output_path = os.path.join(output_dir, "entry.txt")
-    with open(output_path, "w", encoding="utf-8") as handle:
-        handle.write(text)
+def run():
+    checked = gate_check(LINE)
+    folder = environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    makedirs(folder, exist_ok=True)
+    target = path.join(folder, "entry.txt")
+    with open(target, "w", encoding="utf-8") as sink:
+        sink.write(checked)
 
 
 if __name__ == "__main__":
-    main()
+    run()
